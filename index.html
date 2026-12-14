@@ -1,0 +1,251 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบกล้อง Webcam</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #eef2f7;
+      margin: 0;
+      padding: 30px 15px;
+      text-align: center;
+    }
+
+    .container {
+      max-width: 850px;
+      margin: auto;
+      background: white;
+      padding: 25px;
+      border-radius: 20px;
+      box-shadow: 0 5px 25px #00000015;
+    }
+
+    h1 {
+      color: #1e293b;
+    }
+
+    video, canvas {
+      width: 100%;
+      max-width: 720px;
+      border-radius: 12px;
+      background: #111827;
+    }
+
+    video {
+      aspect-ratio: 16/9;
+      object-fit: contain;
+    }
+
+    button {
+      padding: 13px 22px;
+      margin: 5px;
+      border: none;
+      border-radius: 10px;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      opacity: 0.85;
+    }
+
+    .start {
+      background: #2563eb;
+    }
+
+    .stop {
+      background: #dc2626;
+    }
+
+    .capture {
+      background: #16a34a;
+    }
+
+    .download {
+      background: #7c3aed;
+    }
+
+    #status {
+      background: #f1f5f9;
+      padding: 15px;
+      border-radius: 10px;
+      margin: 15px 0;
+    }
+
+    canvas {
+      display: none;
+      margin: 20px auto;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>ระบบกล้อง Webcam</h1>
+  <p>เปิดกล้องและถ่ายภาพผ่านโน้ตบุ๊ก</p>
+
+  <video id="video" autoplay playsinline muted></video>
+
+  <div>
+    <button class="start" onclick="startCamera()">
+      เปิดกล้อง
+    </button>
+
+    <button class="stop" onclick="stopCamera()">
+      ปิดกล้อง
+    </button>
+
+    <button class="capture" onclick="takePhoto()">
+      ถ่ายภาพ
+    </button>
+
+    <button class="download" onclick="downloadPhoto()">
+      ดาวน์โหลดภาพ
+    </button>
+  </div>
+
+  <p id="status">สถานะ: พร้อมใช้งาน</p>
+
+  <canvas id="canvas"></canvas>
+
+</div>
+
+<script>
+
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const statusText = document.getElementById('status');
+
+  let stream = null;
+  let hasPhoto = false;
+
+  // เปิดกล้อง
+  async function startCamera() {
+
+    try {
+
+      stopCamera();
+
+      if (!window.isSecureContext) {
+        throw new Error('กรุณาเปิดเว็บไซต์ผ่าน HTTPS');
+      }
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('เบราว์เซอร์ไม่รองรับกล้อง');
+      }
+
+      statusText.textContent = 'กำลังขออนุญาตเปิดกล้อง...';
+
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          facingMode: 'user'
+        },
+        audio: false
+      });
+
+      video.srcObject = stream;
+
+      await video.play();
+
+      statusText.textContent = 'สถานะ: เปิดกล้องสำเร็จ';
+      statusText.style.color = '#16a34a';
+
+    } catch (error) {
+
+      stopCamera();
+
+      statusText.style.color = '#dc2626';
+
+      if (error.name === 'NotAllowedError') {
+        statusText.textContent =
+          'ไม่ได้รับอนุญาต กรุณาเปิดสิทธิ์กล้องในเบราว์เซอร์';
+
+      } else if (error.name === 'NotFoundError') {
+        statusText.textContent =
+          'ไม่พบกล้อง Webcam';
+
+      } else if (error.name === 'NotReadableError') {
+        statusText.textContent =
+          'กล้องอาจถูกใช้งานโดยโปรแกรมอื่น';
+
+      } else {
+        statusText.textContent =
+          'เกิดข้อผิดพลาด: ' + error.message;
+      }
+    }
+  }
+
+  // ปิดกล้อง
+  function stopCamera() {
+
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      stream = null;
+    }
+
+    video.srcObject = null;
+
+    statusText.textContent = 'สถานะ: ปิดกล้องแล้ว';
+    statusText.style.color = '#475569';
+  }
+
+  // ถ่ายภาพ
+  function takePhoto() {
+
+    if (!stream || !video.videoWidth) {
+      alert('กรุณาเปิดกล้องก่อนถ่ายภาพ');
+      return;
+    }
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext('2d');
+
+    ctx.drawImage(video, 0, 0);
+
+    canvas.style.display = 'block';
+
+    hasPhoto = true;
+
+    statusText.textContent = 'สถานะ: ถ่ายภาพสำเร็จ';
+    statusText.style.color = '#16a34a';
+  }
+
+  // ดาวน์โหลดภาพ
+  function downloadPhoto() {
+
+    if (!hasPhoto) {
+      alert('กรุณาถ่ายภาพก่อนดาวน์โหลด');
+      return;
+    }
+
+    const link = document.createElement('a');
+
+    link.download = 'Webcam_' + Date.now() + '.png';
+
+    link.href = canvas.toDataURL('image/png');
+
+    link.click();
+  }
+
+  // ปิดกล้องเมื่อออกจากเว็บไซต์
+  window.addEventListener('pagehide', stopCamera);
+
+</script>
+
+</body>
+</html>
